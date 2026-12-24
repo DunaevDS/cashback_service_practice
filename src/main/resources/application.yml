@@ -1,0 +1,124 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: cashback-service
+
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/cashback}
+    username: ${SPRING_DATASOURCE_USERNAME:cashback}
+    password: ${SPRING_DATASOURCE_PASSWORD:cashback}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2s
+      connect-timeout: 2s
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    admin:
+      fail-fast: false
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+    consumer:
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    listener:
+      ack-mode: record
+      observation-enabled: true
+    template:
+      observation-enabled: true
+
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    deserialization:
+      fail-on-unknown-properties: false
+
+  task:
+    scheduling:
+      pool:
+        size: 4
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always
+  metrics:
+    tags:
+      application: ${spring.application.name}
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING_PROBABILITY:1.0}
+  otlp:
+    tracing:
+      endpoint: ${MANAGEMENT_OTLP_TRACING_ENDPOINT:http://localhost:4318/v1/traces}
+
+cashback:
+  security:
+    jwt-secret: ${JWT_SECRET:dev-only-jwt-secret-change-me-0123456789-abcdefghijklmnopqrstuvwxyz}
+    access-token-ttl: ${ACCESS_TOKEN_TTL:15m}
+    refresh-token-ttl: ${REFRESH_TOKEN_TTL:7d}
+  admin:
+    username: ${CASHBACK_ADMIN_USERNAME:}
+    password: ${CASHBACK_ADMIN_PASSWORD:}
+  rules:
+    cache-ttl: ${RULES_CACHE_TTL:10m}
+  kafka:
+    purchases-topic: ${PURCHASES_TOPIC:purchases}
+    balance-credits-topic: ${BALANCE_CREDITS_TOPIC:balance-credits}
+    analytics-topic: ${ANALYTICS_TOPIC:cashback-analytics}
+    consumer-group: ${CONSUMER_GROUP:cashback-service}
+    analytics-group: ${ANALYTICS_GROUP:cashback-analytics-writer}
+  outbox:
+    poll-interval: ${OUTBOX_POLL_INTERVAL:500ms}
+    batch-size: ${OUTBOX_BATCH_SIZE:100}
+    send-timeout: ${OUTBOX_SEND_TIMEOUT:5s}
+  metrics:
+    kafka-lag:
+      enabled: ${KAFKA_LAG_METRICS_ENABLED:true}
+      refresh-interval: ${KAFKA_LAG_REFRESH_INTERVAL:5000ms}
+  clickhouse:
+    url: ${CLICKHOUSE_URL:jdbc:ch://localhost:8123/default}
+    username: ${CLICKHOUSE_USERNAME:default}
+    password: ${CLICKHOUSE_PASSWORD:}
+    pool-size: ${CLICKHOUSE_POOL_SIZE:5}
+    schema-retry-interval: ${CLICKHOUSE_SCHEMA_RETRY_INTERVAL:5000ms}
+
+logging:
+  level:
+    root: INFO
+    org.apache.kafka: WARN
+    com.clickhouse: WARN
+    org.hibernate.SQL: WARN
