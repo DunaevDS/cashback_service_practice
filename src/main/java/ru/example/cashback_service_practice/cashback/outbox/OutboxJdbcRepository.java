@@ -41,13 +41,16 @@ public class OutboxJdbcRepository {
     }
 
     /** Увеличивает счётчик неудач и откладывает повтор с линейно растущей задержкой до 12 секунд. */
-    public void markFailed(Long id) {
-        jdbc.update("""
+    public void markFailed(List<Long> ids) {
+        if (ids.isEmpty()) {
+            return;
+        }
+        jdbc.batchUpdate("""
                 UPDATE outbox_events
                 SET attempts = attempts + 1,
                     next_attempt_at = now() + (LEAST(attempts + 1, 6) * INTERVAL '2 seconds')
                 WHERE id = ? AND sent_at IS NULL
-                """, id);
+                """, ids, ids.size(), (statement, id) -> statement.setLong(1, id));
     }
 
     /** Отмечает подтверждённые Kafka события как отправленные одним JDBC-батчем. */

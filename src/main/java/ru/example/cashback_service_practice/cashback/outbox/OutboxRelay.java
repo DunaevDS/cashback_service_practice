@@ -71,6 +71,7 @@ public class OutboxRelay {
             return;
         }
         List<Long> sentIds = new ArrayList<>();
+        List<Long> failedIds = new ArrayList<>();
         Map<String, Integer> countsByTopic = new HashMap<>();
         for (OutboxRow row : rows) {
             try {
@@ -81,10 +82,13 @@ public class OutboxRelay {
                 if (Thread.currentThread().isInterrupted()) {
                     throw ex;
                 }
-                repository.markFailed(row.id());
+                failedIds.add(row.id());
                 log.error("Не удалось опубликовать событие outbox: id={}, topic={}, повтор будет позже",
                         row.id(), row.topic(), ex);
             }
+        }
+        if (!failedIds.isEmpty()) {
+            repository.markFailed(failedIds);
         }
         if (sentIds.isEmpty()) {
             return;
